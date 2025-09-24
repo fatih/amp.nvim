@@ -71,6 +71,26 @@ function M.get_current_visible_files()
 	return uris
 end
 
+---Add a file to the visible files list
+---@param file_uri string File URI to add
+function M.add_file(file_uri)
+	-- Add to current list if not already present
+	local current_files = M.get_current_visible_files()
+	local already_present = false
+	
+	for _, uri in ipairs(current_files) do
+		if uri == file_uri then
+			already_present = true
+			break
+		end
+	end
+	
+	if not already_present then
+		table.insert(current_files, file_uri)
+		M.state.latest_files = current_files
+	end
+end
+
 ---Check if visible files have changed
 ---@param new_files table List of new file URIs
 ---@return boolean True if files changed

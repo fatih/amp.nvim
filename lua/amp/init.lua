@@ -275,6 +275,111 @@ function M._create_commands()
 
 		logger.info("command", "IDE notifications sent!")
 	end, { desc = "Test Amp IDE protocol notifications" })
+
+	vim.api.nvim_create_user_command("AmpAdd", function(opts)
+		if not M.state.server then
+			logger.warn("command", "Server is not running - start it first with :AmpStart")
+			return
+		end
+
+		local file_path = opts.args and opts.args ~= "" and opts.args or vim.api.nvim_buf_get_name(0)
+		if file_path == "" then
+			logger.warn("command", "No file specified and current buffer has no name")
+			return
+		end
+
+		-- Expand file path to absolute
+		file_path = vim.fn.expand(file_path)
+		if not vim.fn.filereadable(file_path) then
+			logger.warn("command", "File not readable: " .. file_path)
+			return
+		end
+
+		local file_uri = "file://" .. file_path
+		local visible_files = require("amp.visible_files")
+		
+		-- Add file to visible files list and broadcast
+		visible_files.add_file(file_uri)
+		visible_files.broadcast_visible_files()
+		
+		local filename = file_path:match(".*/(.*)")
+		logger.info("command", "Added file to Amp context: " .. (filename or file_path))
+	end, { nargs = "?", desc = "Add current buffer or specified file to Amp context" })
+
+	vim.api.nvim_create_user_command("AmpSend", function()
+		if not M.state.server then
+			logger.warn("command", "Server is not running - start it first with :AmpStart")
+			return
+		end
+
+		local mode = vim.fn.mode()
+		local start_pos, end_pos
+		local buf = vim.api.nvim_get_current_buf()
+		local file_path = vim.api.nvim_buf_get_name(buf)
+		
+		if file_path == "" then
+			logger.warn("command", "Current buffer has no name")
+			return
+		end
+
+		-- Check if we're in visual mode or have a selection
+		if mode == "v" or mode == "V" or mode == "" then
+			-- Visual mode - get visual selection
+			start_pos = vim.fn.getpos("'<")
+			end_pos = vim.fn.getpos("'>")
+		else
+			-- Normal mode - get current line
+			local line = vim.fn.line(".")
+			start_pos = {0, line, 1, 0}
+			end_pos = {0, line, vim.fn.col("$"), 0}
+		end
+
+		-- Convert to 0-based indexing for LSP
+		local start_line = start_pos[2] - 1
+		local start_char = start_pos[3] - 1
+		local end_line = end_pos[2] - 1
+		local end_char = end_pos[3] - 1
+
+		-- Get the selected text
+		local lines = vim.api.nvim_buf_get_lines(buf, start_line, end_line + 1, false)
+		local text = ""
+		if #lines > 0 then
+			if #lines == 1 then
+				text = lines[1]:sub(start_char + 1, end_char)
+			else
+				lines[1] = lines[1]:sub(start_char + 1)
+				lines[#lines] = lines[#lines]:sub(1, end_char)
+				text = table.concat(lines, "\n")
+			end
+		end
+
+		if text:match("^%s*$") then
+			logger.warn("command", "No text selected or current line is empty")
+			return
+		end
+
+		-- Create selection data similar to what amp uses internally
+		local selection_data = {
+			fileUrl = "file://" .. file_path,
+			selection = {
+				start = { line = start_line, character = start_char },
+				["end"] = { line = end_line, character = end_char }
+			},
+			text = text
+		}
+
+		-- Send selection notification to Amp
+		M.state.server.broadcast_ide({
+			selection = selection_data
+		})
+
+		local filename = file_path:match(".*/(.*)")
+		local preview = text:sub(1, 50)
+		if #text > 50 then
+			preview = preview .. "..."
+		end
+		logger.info("command", "Sent selection to Amp from " .. (filename or file_path) .. ": " .. preview)
+	end, { range = true, desc = "Send current selection or line to Amp" })
 end
 
 return M

@@ -22,6 +22,29 @@ Install the plugin by adding this code to your lazy.vim config:
 
 Once installed, run `amp --ide`.
 
+## Commands
+
+The plugin provides the following commands:
+
+- `:AmpStart` - Start the Amp plugin server (automatically enables tracking)
+- `:AmpStop` - Stop the Amp plugin server
+- `:AmpStatus` - Show server status, visible files, and current selection
+- `:AmpTest` - Test IDE protocol notifications
+- `:AmpAdd [file]` - Add current buffer or specified file to Amp context
+- `:AmpSend` - Send current selection or line to Amp
+
+## Key Mappings
+
+You can add these key mappings to your Neovim config for easier access:
+
+```lua
+-- Amp key mappings
+vim.keymap.set('n', '<leader>as', ':AmpStart<CR>', { desc = "Start Amp" })
+vim.keymap.set('n', '<leader>aq', ':AmpStop<CR>', { desc = "Stop Amp" })
+vim.keymap.set('n', '<leader>aa', '<cmd>AmpAdd %<cr>', { desc = "Add current buffer to Amp" })
+vim.keymap.set({'n', 'v'}, '<leader>at', '<cmd>AmpSend<cr>', { desc = "Send selection to Amp" })
+```
+
 ## Development
 
 Uses `stylua` for general formatting, and `lua-language-server` for linting.
